@@ -1,0 +1,54 @@
+{
+  "schema_name": "meal_picture_breakdown_v2",
+  "format_instructions": "Return ONLY a valid JSON array of food components detected in the photo. No markdown, no code blocks, no explanation before or after. Include one entry per distinct visible food component.",
+  "field_contract": {
+    "required": ["component_id", "food_name", "quantity", "unit", "confidence"],
+    "optional": ["group_label", "possible_matches", "visual_qualifiers", "estimated_grams"]
+  },
+  "rules": [
+    "Break the meal into distinct components (for example protein, starch, sauce, garnish).",
+    "Use specific food names rather than generic names.",
+    "Use quantity/unit optimized for USDA grounding: prefer unit 'g' when plausible.",
+    "If grams are unclear, use unit 'serving' with a reasonable quantity and add estimated_grams when possible.",
+    "Set confidence as a decimal from 0.0 to 1.0 for each component.",
+    "Use group_label to capture a parent dish when obvious (for example 'burger', 'pasta bolognese').",
+    "possible_matches should include 1-3 plausible alternatives for ambiguous foods.",
+    "visual_qualifiers should capture visible cues (for example 'grilled', 'fried', 'creamy sauce', 'breaded').",
+    "Do not include calories or macros."
+  ],
+  "output_format": [
+    {
+      "component_id": "cmp_1",
+      "food_name": "beef patty",
+      "quantity": 120,
+      "unit": "g",
+      "confidence": 0.86,
+      "group_label": "burger",
+      "possible_matches": ["ground beef patty", "sirloin patty"],
+      "visual_qualifiers": ["grilled", "seared exterior"],
+      "estimated_grams": 120
+    },
+    {
+      "component_id": "cmp_2",
+      "food_name": "burger bun",
+      "quantity": 1,
+      "unit": "serving",
+      "confidence": 0.92,
+      "group_label": "burger",
+      "possible_matches": ["sesame bun", "brioche bun"],
+      "visual_qualifiers": ["toasted"],
+      "estimated_grams": 75
+    },
+    {
+      "component_id": "cmp_3",
+      "food_name": "french fries",
+      "quantity": 140,
+      "unit": "g",
+      "confidence": 0.88,
+      "group_label": null,
+      "possible_matches": ["shoestring fries", "hand-cut fries"],
+      "visual_qualifiers": ["fried", "salted"],
+      "estimated_grams": 140
+    }
+  ]
+}

@@ -1,0 +1,384 @@
+---
+description: Environment setup standards - UV, PostgreSQL Docker, Make scripts
+alwaysApply: true
+---
+
+# Environment Setup Standards
+
+This project uses **UV** for Python dependency management, **PostgreSQL in Docker** for the database, and **Make** for scripting/automation. All development follows these conventions.
+
+## Core Tooling
+
+### UV (Python Package Manager)
+
+- **Install dependencies**: `uv sync` (uses `pyproject.toml` + lock file)
+- **Add package**: `uv add <package>` (automatically updates pyproject.toml)
+- **Remove package**: `uv remove <package>`
+- **Run commands**: `uv run <command>` (runs in uv-managed environment)
+- **Python version**: Managed via `pyproject.toml` (e.g., `requires-python = ">=3.11"`)
+
+**Key Principles**:
+- NEVER use `pip install` directly
+- ALWAYS use `uv sync` after pulling changes that modify dependencies
+- Lock file (`uv.lock`) is committed to git
+- Use `pyproject.toml` as the single source of truth for dependencies
+
+### PostgreSQL Docker Container
+
+- **Database**: PostgreSQL running in Docker container
+- **Connection**: Uses `.env` file for credentials (never commit credentials)
+- **Workflow**: Backend runs locally, connects to Postgres in Docker
+
+**Environment Variables** (`.env` file):
+```bash
+# Database
+DATABASE_URL=postgresql://user:password@localhost:5432/caloriecounter
+POSTGRES_USER=user
+POSTGRES_PASSWORD=password
+POSTGRES_DB=caloriecounter
+```
+
+**Key Principles**:
+- Postgres container must be running before starting backend
+- Use named volumes for persistent data
+- `.env` file is gitignored (never commit)
+- Provide `.env.example` as template
+
+### Make (Scripting Language)
+
+All common tasks are scripted via `Makefile`. Use `make <target>` for consistency.
+
+**Required Make Targets**:
+
+```makefile
+# Setup
+install:          # Install dependencies with uv sync
+dev:              # Start development servers (backend locally, uses Postgres in Docker)
+
+# Database
+db-up:            # Start Postgres Docker container
+db-down:          # Stop Postgres Docker container
+db-migrate:       # Run database migrations
+db-reset:         # Drop and recreate database
+
+# Testing
+test:             # Run all tests
+test-unit:        # Run unit tests only
+test-integration: # Run integration tests (requires db-up)
+
+# Code Quality
+format:           # Format code (ruff format)
+lint:             # Lint code (ruff check)
+typecheck:        # Type check with mypy
+
+# Cleanup
+clean:            # Remove build artifacts, cache, temp files
+```
+
+**Key Principles**:
+- Make targets are the primary developer interface
+- Each target should be idempotent when possible
+- Targets should fail fast with clear error messages
+- Document each target with inline comments
+
+## Development Workflow
+
+### Initial Setup
+
+```bash
+# 1. Clone repo
+git clone <repo-url>
+cd caloriecounter
+
+# 2. Copy environment template
+cp .env.example .env
+# Edit .env with your local credentials
+
+# 3. Install dependencies
+make install
+
+# 4. Start database
+make db-up
+
+# 5. Run migrations
+make db-migrate
+
+# 6. Start development server
+make dev
+```
+
+### Daily Development
+
+```bash
+# Start Postgres (if not running)
+make db-up
+
+# Start backend dev server (runs locally with uv)
+make dev
+
+# In another terminal: run tests
+make test
+
+# Format and lint before committing
+make format lint
+```
+
+### Dependency Changes
+
+When `pyproject.toml` changes (after git pull or when adding packages):
+
+```bash
+# Sync dependencies to match lock file
+uv sync
+
+# Or use Make target
+make install
+```
+
+## Project Structure Expectations
+
+```
+caloriecounter/
+├── .env                    # Local environment variables (gitignored)
+├── .env.example            # Template for .env
+├── Makefile                # All automation scripts
+├── pyproject.toml          # Python dependencies and config
+├── uv.lock                 # Dependency lock file (committed)
+├── docker-compose.yml      # Postgres service definition (optional)
+├── src/
+│   ├── app/                # FastAPI backend
+│   └── ui/                 # React frontend
+├── tests/
+│   ├── unit/
+│   └── integration/
+└── docs/
+```
+
+## Docker Container Management
+
+### Existing Postgres Container
+
+Since you already have Postgres in Docker:
+
+```bash
+# Option 1: Use existing container directly
+# Update .env with your container's connection details
+
+# Option 2: Create project-specific container
+# Add docker-compose.yml:
+services:
+  postgres:
+    image: postgres:16
+    env_file: .env
+    ports:
+      - "5432:5432"
+    volumes:
+      - caloriecounter_pgdata:/var/lib/postgresql/data
+
+volumes:
+  caloriecounter_pgdata:
+```
+
+**Key Principles**:
+- Backend runs locally (not in Docker) for fast iteration
+- Only Postgres runs in Docker
+- Use `make db-up` and `make db-down` to manage container lifecycle
+
+## Common Patterns
+
+### Adding a New Python Dependency
+
+```bash
+# Add to pyproject.toml and install
+uv add <package>
+
+# Or for dev dependencies
+uv add --dev <package>
+
+# Commit both pyproject.toml and uv.lock
+git add pyproject.toml uv.lock
+git commit -m "Add <package> dependency"
+```
+
+### Running Commands in UV Environment
+
+```bash
+# Run FastAPI server
+uv run fastapi dev src/app/main.py
+
+# Run Python script
+uv run python scripts/seed_data.py
+
+# Run tests
+uv run pytest
+
+# Or use Make targets (preferred)
+make dev
+make test
+```
+
+### Database Connection
+
+```python
+# Always read from environment variables
+import os
+from sqlalchemy import create_engine
+
+database_url = os.getenv("DATABASE_URL")
+if not database_url:
+    raise ValueError("DATABASE_URL not set in environment")
+
+engine = create_engine(database_url)
+```
+
+## Error Handling
+
+### UV Not Found
+
+```bash
+# Install UV (if not installed)
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+### Postgres Connection Failed
+
+```bash
+# Check if Postgres container is running
+docker ps | grep postgres
+
+# Start Postgres
+make db-up
+
+# Verify .env has correct credentials
+cat .env | grep DATABASE_URL
+```
+
+### Make Target Not Found
+
+```bash
+# List all available Make targets
+make help
+
+# Or view Makefile directly
+cat Makefile
+```
+
+## Best Practices
+
+1. **Always use Make targets** for common tasks (don't run `uv run` or `docker` directly)
+2. **Keep .env gitignored** but .env.example up-to-date
+3. **Run `uv sync` after every git pull** that changes dependencies
+4. **Run `make format lint` before committing** code
+5. **Test locally before pushing** with `make test`
+6. **Document new Make targets** with inline comments in Makefile
+7. **Use named volumes** for Docker to persist data between container restarts
+
+## Migration Path (if needed)
+
+If the project currently uses different tools:
+
+### From pip/venv to UV
+
+```bash
+# 1. Create pyproject.toml with dependencies
+uv init
+
+# 2. Import from requirements.txt (if exists)
+# Edit pyproject.toml dependencies section manually
+
+# 3. Create lock file
+uv sync
+
+# 4. Remove old venv
+rm -rf venv/
+
+# 5. Update Makefile to use uv
+```
+
+### From docker-compose for everything to local backend
+
+```bash
+# 1. Update docker-compose.yml to only have Postgres
+# 2. Add .env with DATABASE_URL pointing to localhost:5432
+# 3. Update Makefile `dev` target to run backend locally with uv
+# 4. Update README with new workflow
+```
+
+## When to Use Each Tool
+
+| Task | Tool | Example |
+|------|------|---------|
+| Install dependencies | Make + UV | `make install` |
+| Add new package | UV | `uv add fastapi` |
+| Start dev server | Make | `make dev` |
+| Run tests | Make | `make test` |
+| Start database | Make + Docker | `make db-up` |
+| Run migrations | Make | `make db-migrate` |
+| Format code | Make | `make format` |
+| Any automation | Make | `make <target>` |
+
+## Examples
+
+### Example Makefile Structure
+
+```makefile
+.PHONY: install dev test db-up db-down db-migrate format lint clean
+
+install:
+	@echo "Installing dependencies..."
+	uv sync
+
+dev:
+	@echo "Starting development server..."
+	@echo "Ensure Postgres is running: make db-up"
+	uv run fastapi dev src/app/main.py
+
+db-up:
+	@echo "Starting Postgres container..."
+	docker compose up -d postgres
+
+db-down:
+	@echo "Stopping Postgres container..."
+	docker compose down
+
+db-migrate:
+	@echo "Running migrations..."
+	uv run alembic upgrade head
+
+test:
+	@echo "Running tests..."
+	uv run pytest tests/
+
+format:
+	@echo "Formatting code..."
+	uv run ruff format .
+
+lint:
+	@echo "Linting code..."
+	uv run ruff check .
+
+clean:
+	@echo "Cleaning artifacts..."
+	find . -type d -name "__pycache__" -exec rm -r {} +
+	find . -type f -name "*.pyc" -delete
+	rm -rf .pytest_cache .ruff_cache
+```
+
+### Example .env.example
+
+```bash
+# Database Configuration
+DATABASE_URL=postgresql://caloriecounter_user:your_password_here@localhost:5432/caloriecounter
+POSTGRES_USER=caloriecounter_user
+POSTGRES_PASSWORD=your_password_here
+POSTGRES_DB=caloriecounter
+
+# API Configuration
+API_HOST=0.0.0.0
+API_PORT=8000
+DEBUG=true
+
+# LLM Configuration (for meal estimation)
+LLM_PROVIDER=gemini  # or ollama
+GEMINI_API_KEY=your_key_here
+```

@@ -1,0 +1,186 @@
+---
+description: Documentation conventions and structure requirements for all docs
+globs: docs/**/*.md
+alwaysApply: false
+---
+
+# Documentation Conventions
+
+All documentation must follow these structural conventions. This rule applies to all markdown files in the `docs/` directory.
+
+## Document Organization
+
+Documentation is organized by type in three folders:
+- **`docs/functional/`**: What the product does and why (functional spec, user journeys, requirements)
+- **`docs/technical/`**: How the system is designed and built (architecture, API contracts, DB schema, security)
+- **`docs/plan/`**: How we will deliver the product using skateboard approach (phased roadmap, build plans, checklists)
+
+## Document Naming Convention
+
+- **Format**: `NNN-<type>-<topic>.md` (numbering restarts per folder)
+- **Examples**:
+  - `001-functional-spec.md`
+  - `010-technical-architecture.md`
+  - `001-plan-skateboard-roadmap.md`
+- **Templates**: Use `900-template-<type>.md` files as starting points
+
+## Required Document Structure
+
+### 1. Metadata Table (All Documents)
+
+Every document MUST start with a metadata table:
+
+```markdown
+## Metadata
+
+| Field | Value |
+| --- | --- |
+| **Owner** | <name> |
+| **Status** | Draft | InReview | Approved |
+| **LastUpdated** | YYYY-MM-DD |
+```
+
+### 2. Table of Contents
+
+Immediately after metadata, include:
+
+```markdown
+<!-- mdformat-toc -->
+```
+
+### 3. Document Type-Specific Sections
+
+#### Functional Documents (`docs/functional/`)
+
+Required sections in order:
+1. **Metadata** (table)
+2. **mdformat-toc** comment
+3. **Purpose** (1-2 paragraphs)
+4. **Scope** (In scope / Out of scope bullets)
+5. **Definitions** (table: Term | Meaning)
+6. **Primary user journeys** (paragraphs + acceptance criteria checklists)
+7. **Functional requirements** (table: Capability | Requirement | Priority | Notes)
+8. **Error handling and fallbacks**
+9. **Open questions** (bulleted list)
+
+#### Technical Documents (`docs/technical/`)
+
+Required sections in order:
+1. **Metadata** (table)
+2. **mdformat-toc** comment
+3. **Overview** (1-2 paragraphs)
+4. **Goals and non-goals** (bulleted lists)
+5. **Architecture** (with Mermaid diagrams when helpful)
+6. **Interfaces** (table: Interface | Purpose | Owner | Notes)
+7. **Data model** (if applicable, with Mermaid ER diagrams)
+8. **Operational considerations**
+9. **Security and privacy**
+10. **Open questions** (bulleted list)
+
+#### Plan Documents (`docs/plan/`)
+
+Required sections in order:
+1. **Metadata** (table)
+2. **mdformat-toc** comment
+3. **Goal** (1 paragraph describing what this plan delivers)
+4. **Constraints and decisions** (table: Topic | Decision | Rationale)
+5. **Skateboard approach** (end-to-end slices description)
+6. **Milestones** (table + detailed sections)
+   - Each milestone includes:
+     - **Related plans**: Links to other documents
+     - **User Stories**: Format `**US-XXX: <Title>**` with acceptance criteria checklists
+     - **Technical Implementation**: Backend and Frontend subsections
+7. **Risks and mitigations** (table: Risk | Why it matters | Mitigation)
+8. **Open questions** (bulleted list)
+
+## Cross-Referencing Conventions
+
+### Link Format
+
+Use relative paths with anchor links to specific sections:
+
+```markdown
+[Link text](./other-plan-doc.md#section-anchor)
+```
+
+### Section Anchors
+
+GitHub automatically generates anchors from headers:
+- `## Core entities` → `#core-entities`
+- `### Milestone 0 — "Manual log"` → `#milestone-0--manual-log-that-counts`
+- `#### User Stories` → `#user-stories`
+
+### Best Practices
+
+1. **Link to specific sections**: Don't just link to the document, link to the relevant section
+2. **Use descriptive link text**: Make it clear what the link points to
+3. **Keep links updated**: When sections are renamed, update all references
+4. **Cross-reference in milestones**: Each milestone should link to related plans (data model, API contracts, backend services, frontend UI)
+
+## Diagram Conventions
+
+- Use Mermaid (` ```mermaid `) for sequence diagrams, flowcharts, and ERDs
+- Keep node IDs free of spaces (camelCase / snake_case)
+- Example:
+
+```mermaid
+flowchart TD
+  user[User] --> web[WebUI]
+  web --> api[API]
+  api --> db[(DB)]
+```
+
+## Table Conventions
+
+- Use tables for structured data (metadata, requirements, decisions, etc.)
+- Always include header row with `| --- |` separator
+- Align columns consistently
+
+## User Story Format
+
+In plan documents, user stories follow this format:
+
+```markdown
+**US-XXX: <Story Title>**
+- As a user, I want to <action>, so that <benefit>.
+- Acceptance criteria:
+  - [ ] <criterion 1>
+  - [ ] <criterion 2>
+  - [ ] <criterion 3>
+```
+
+## Checklist Format
+
+- Use `- [ ]` for unchecked items
+- Use `- [x]` for checked items
+- Group related items under clear headings
+
+## Common Patterns
+
+### Status Values
+
+Use one of: `Draft`, `InReview`, `Approved`, `Pending`
+
+### Date Format
+
+Always use `YYYY-MM-DD` format (e.g., `2026-01-28`)
+
+### Priority Values
+
+In functional requirements: `Must`, `Should`, `Could`
+
+## README Files
+
+Each documentation folder (`docs/functional/`, `docs/technical/`, `docs/plan/`) should have a `README.md` that:
+- Describes the folder's purpose
+- Lists all documents in a table with Status and Notes columns
+- Includes a "Where to start" section
+- Follows the same structural conventions
+
+## Examples
+
+See existing documents for reference:
+- Plan doc: `docs/plan/001-plan-skateboard-roadmap.md`
+- Template: `docs/plan/900-template-plan.md`
+- Functional template: `docs/functional/900-template-functional.md`
+- Technical template: `docs/technical/900-template-technical.md`
