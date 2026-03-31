@@ -1,5 +1,6 @@
 import logging
 import os
+import sys
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -8,15 +9,23 @@ from fastapi.staticfiles import StaticFiles
 from src.app.api.router import api_router
 from src.app.core.config import settings
 
-# Ensure LLM/estimation logs (including JSON breakdown) appear in dev console
-_app_logger = logging.getLogger("src.app")
-_app_logger.setLevel(logging.INFO)
-_app_logger.propagate = False
-if not _app_logger.handlers:
-    _handler = logging.StreamHandler()
-    _handler.setLevel(logging.INFO)
-    _handler.setFormatter(logging.Formatter("%(levelname)s [%(name)s] %(message)s"))
-    _app_logger.addHandler(_handler)
+# Ensure LLM/estimation logs appear in the dev console.
+# We configure each logger directly rather than relying on parent propagation,
+# so that uvicorn's logging setup order doesn't cause logs to be silently dropped.
+_LOG_FORMAT = "%(levelname)s [%(name)s] %(message)s"
+_LOG_NAMES = [
+    "src.app.estimation.estimator",
+    "src.app.estimation.worker",
+    "src.app.llm.providers",
+]
+for _name in _LOG_NAMES:
+    _log = logging.getLogger(_name)
+    _log.setLevel(logging.INFO)
+    _log.propagate = False
+    _log.handlers = []
+    _h = logging.StreamHandler(sys.stdout)
+    _h.setFormatter(logging.Formatter(_LOG_FORMAT))
+    _log.addHandler(_h)
 
 
 def create_app() -> FastAPI:

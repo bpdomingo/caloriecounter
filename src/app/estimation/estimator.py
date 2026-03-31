@@ -149,6 +149,13 @@ def _interpret_with_coverage_pass(
     components = provider.interpret_image(image_path, text)
     used_coverage = False
 
+    if settings.estimation_debug:
+        logger.info(
+            "LLM first-pass: %d component(s) — %s",
+            len(components),
+            [(c.food_name, c.quantity, c.unit) for c in components],
+        )
+
     # Coverage pass: for image-only inputs, if only one non-generic component is detected,
     # ask the model again to enumerate all distinct foods visible.
     if text is None and _non_generic_component_count(_sanitize_interpreted_components(components)) <= 1:
@@ -159,6 +166,12 @@ def _interpret_with_coverage_pass(
         )
         try:
             coverage_components = provider.interpret_image(image_path, coverage_prompt)
+            if settings.estimation_debug:
+                logger.info(
+                    "LLM coverage-pass: %d component(s) — %s",
+                    len(coverage_components),
+                    [(c.food_name, c.quantity, c.unit) for c in coverage_components],
+                )
             merged = _sanitize_interpreted_components(components + coverage_components)
             if _non_generic_component_count(merged) > _non_generic_component_count(
                 _sanitize_interpreted_components(components)

@@ -8,5 +8,13 @@ services:
     volumes:
       - caloriecounter_pgdata:/var/lib/postgresql/data
 
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - caloriecounter_ollama_data:/root/.ollama
+
 volumes:
   caloriecounter_pgdata:
+  caloriecounter_ollama_data:

@@ -32,21 +32,26 @@ def _load_meal_picture_breakdown_format() -> dict[str, object]:
 
 
 def _build_meal_picture_prompt(text: str | None) -> str:
-    prompt = "You are a nutrition logging assistant. Given a meal photo and optional text, "
     payload = _load_meal_picture_breakdown_format()
     format_instructions = str(payload.get("format_instructions", "")).strip()
-    if format_instructions:
-        prompt += f"{format_instructions} "
     rules = payload.get("rules", [])
-    if isinstance(rules, list) and rules:
-        for rule in rules:
-            prompt += f"{str(rule).strip()} "
     output_format = payload.get("output_format")
+
+    lines = [
+        "You are a nutrition logging assistant. Your job is to identify EVERY individual food item in a meal photo and return them as separate JSON array entries.",
+        "",
+        format_instructions,
+        "",
+        "Rules:",
+    ]
+    if isinstance(rules, list):
+        for rule in rules:
+            lines.append(f"- {str(rule).strip()}")
     if output_format is not None:
-        prompt += f"Use this output format example exactly as a shape reference: {json.dumps(output_format)}"
+        lines.append(f"\nExample output format (use this exact shape):\n{json.dumps(output_format, indent=2)}")
     if text:
-        prompt += f"\nUser text: {text}"
-    return prompt.strip()
+        lines.append(f"\nUser note about this meal: {text}")
+    return "\n".join(lines).strip()
 
 
 def _confidence_to_float(value: object) -> float | None:
@@ -212,16 +217,49 @@ class OllamaProvider(BaseLLMProvider):
             return parsed
         raise ValueError("Ollama returned no usable components")
 
+    # JSON schema that forces the model to return a structured components list.
+    # Ollama's structured output requires the root type to be "object", not "array".
+    # _parse_components_json already handles the {"components": [...]} wrapper.
+    _COMPONENT_SCHEMA = {
+        "type": "object",
+        "required": ["components"],
+        "properties": {
+            "components": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "required": ["component_id", "food_name", "quantity", "unit", "confidence"],
+                    "properties": {
+                        "component_id": {"type": "string"},
+                        "food_name": {"type": "string"},
+                        "quantity": {"type": "number"},
+                        "unit": {"type": "string"},
+                        "confidence": {"type": "number"},
+                        "group_label": {"type": ["string", "null"]},
+                        "possible_matches": {"type": ["array", "null"], "items": {"type": "string"}},
+                        "visual_qualifiers": {"type": ["array", "null"], "items": {"type": "string"}},
+                        "estimated_grams": {"type": ["number", "null"]},
+                    },
+                },
+            },
+        },
+    }
+
     def _call_ollama_chat(self, base_url: str, prompt: str, image_b64: str) -> str:
         url = f"{base_url}/api/chat"
         body = {
             "model": settings.ollama_model,
             "stream": False,
-            "format": "json",
+            "format": self._COMPONENT_SCHEMA,
             "messages": [{"role": "user", "content": prompt, "images": [image_b64]}],
             "options": {"temperature": 0.2},
         }
         response = httpx.post(url, json=body, timeout=httpx.Timeout(45.0, connect=10.0), trust_env=False)
+        if response.status_code == 400:
+            # Older Ollama versions don't support schema in format; fall back to plain json.
+            logger.warning("Ollama schema-constrained format rejected (likely older version); retrying with format='json'")
+            body["format"] = "json"
+            response = httpx.post(url, json=body, timeout=httpx.Timeout(45.0, connect=10.0), trust_env=False)
         response.raise_for_status()
         data = response.json()
         return data.get("message", {}).get("content", "") or data.get("response", "")

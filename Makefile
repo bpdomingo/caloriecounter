@@ -1,4 +1,4 @@
-.PHONY: install dev dev-ui dev-all kill db-up db-down db-migrate db-reset db-create-migration db-rollback db-history test test-unit test-integration format lint typecheck clean
+.PHONY: install dev dev-ui dev-all kill db-up db-down db-migrate db-reset db-create-migration db-rollback db-history ollama-up ollama-pull test test-unit test-integration format lint typecheck clean
 
 install:
 	@echo "Installing Python dependencies with uv..."
@@ -53,6 +53,14 @@ db-rollback:
 db-history:
 	@echo "Migration history..."
 	uv run alembic history
+
+ollama-up:
+	@echo "Starting Ollama container..."
+	docker compose up -d ollama
+
+ollama-pull:
+	@echo "Pulling llava model into Ollama (this may take a while)..."
+	docker compose exec ollama ollama pull llava
 
 test:
 	@echo "Running all tests..."
