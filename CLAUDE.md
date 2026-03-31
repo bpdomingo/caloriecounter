@@ -6,39 +6,6 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 An AI-powered meal logging app. Users photograph meals, and the backend uses a vision LLM + USDA nutrition database to estimate calories and macros. The frontend is a React SPA; the backend is FastAPI + PostgreSQL.
 
-## Commands
-
-All common tasks go through `make`. These are the most important ones:
-
-```bash
-# Setup
-make install           # Install Python deps with UV
-make db-up             # Start PostgreSQL Docker container (port 5433)
-make db-migrate        # Run Alembic migrations
-
-# Development
-make dev               # Backend on :8000 (kills existing process first)
-make dev-ui            # Frontend on :5173 (kills existing process first)
-make dev-all           # Both in parallel
-
-# Database
-make db-create-migration NAME="short description"  # Generate new migration
-make db-reset          # Drop and recreate the entire database
-make db-rollback       # Revert last migration
-
-# Code quality
-make format            # ruff format
-make lint              # ruff check
-make typecheck         # mypy
-
-# Testing
-make test              # All tests
-make test-unit         # Unit tests only
-make test-integration  # Integration tests (requires db-up)
-
-make kill              # Kill processes on ports 8000 and 5173
-```
-
 ## Architecture
 
 ### Request Flow
@@ -95,5 +62,8 @@ The Stub provider requires no API keys and returns zeroed-out estimates — usef
 - **Migrations**: always generate via `make db-create-migration NAME="..."` (uses Alembic autogenerate). Never hand-edit migration files unless autogenerate misses something.
 - **ORM vs Pydantic**: ORM models in `db/models.py`; API schemas in `schemas/models.py`. Don't conflate them.
 - **Effective nutrition values**: daily totals use `MealRevision` data if present, otherwise `MealEstimate`. This logic lives in `services/totals.py`.
-- **UV** is the Python package manager (not pip). Use `uv add <pkg>` to add dependencies.
+- **UV** is the Python package manager (not pip). Use `uv add <pkg>` to add dependencies. Run `uv sync` after any git pull that modifies dependencies.
 - **API docs**: available at `http://localhost:8000/docs` (Swagger) and `/redoc` when the backend is running.
+- **Database**: the Postgres container must be running before starting the backend — run `make db-up` first.
+- **Secrets**: never commit `.env`; keep `.env.example` up to date when adding new config keys.
+- **Pre-commit**: run `make format lint` before committing code.
